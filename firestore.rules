@@ -1,0 +1,389 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerified() && request.auth.token.email == 'ikidsservicecisoka@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || (isVerified() && userDocExists() && userRole() == 'owner');
+    }
+
+    function isStaffOrOwner() {
+      return isBootstrappedOwner() || (isVerified() && userDocExists() && userRole() in ['owner', 'staff']);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    function isPosNumber(val, maxVal) {
+      return (val is int || val is float) && val > 0 && val <= maxVal;
+    }
+
+    function isBoundedMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && isValidString(data.displayName, 0, 120)
+        && data.role in ['owner', 'staff', 'pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSkuItem(data) {
+      return data.keys().hasAll(['jenis', 'brand', 'tipe', 'sku', 'modal', 'jual', 'stok', 'minStok', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['jenis', 'brand', 'tipe', 'sku', 'modal', 'jual', 'stok', 'minStok', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidString(data.jenis, 1, 80)
+        && isValidString(data.brand, 1, 80)
+        && isValidString(data.tipe, 1, 140)
+        && isValidString(data.sku, 1, 64)
+        && data.sku.matches('^[a-zA-Z0-9_\\-\\.\\/ ]+$')
+        && isNonNegNumber(data.modal, 1000000000)
+        && isNonNegNumber(data.jual, 1000000000)
+        && isNonNegNumber(data.stok, 1000000)
+        && isNonNegNumber(data.minStok, 1000000)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockInEntry(data) {
+      return data.keys().hasAll(['waktu', 'pemasok', 'skuId', 'sku', 'namaBarang', 'jenis', 'brand', 'modal', 'qty', 'subtotal', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['waktu', 'pemasok', 'skuId', 'sku', 'namaBarang', 'jenis', 'brand', 'modal', 'qty', 'subtotal', 'createdBy', 'createdAt'])
+        && isValidString(data.waktu, 8, 32)
+        && isValidString(data.pemasok, 1, 120)
+        && isValidId(data.skuId)
+        && isValidString(data.sku, 1, 64)
+        && isValidString(data.namaBarang, 1, 200)
+        && isValidString(data.jenis, 1, 80)
+        && isValidString(data.brand, 1, 80)
+        && isNonNegNumber(data.modal, 1000000000)
+        && isPosNumber(data.qty, 100000)
+        && isNonNegNumber(data.subtotal, 100000000000)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStockOutEntry(data) {
+      return data.keys().hasAll(['waktu', 'keterangan', 'skuId', 'sku', 'namaBarang', 'jenis', 'brand', 'modal', 'jual', 'qty', 'subtotalModal', 'subtotalJual', 'notaKode', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['waktu', 'keterangan', 'skuId', 'sku', 'namaBarang', 'jenis', 'brand', 'modal', 'jual', 'qty', 'subtotalModal', 'subtotalJual', 'notaKode', 'createdBy', 'createdAt'])
+        && isValidString(data.waktu, 8, 32)
+        && isValidString(data.keterangan, 1, 180)
+        && isValidId(data.skuId)
+        && isValidString(data.sku, 1, 64)
+        && isValidString(data.namaBarang, 1, 200)
+        && isValidString(data.jenis, 1, 80)
+        && isValidString(data.brand, 1, 80)
+        && isNonNegNumber(data.modal, 1000000000)
+        && isNonNegNumber(data.jual, 1000000000)
+        && isPosNumber(data.qty, 100000)
+        && isNonNegNumber(data.subtotalModal, 100000000000)
+        && isNonNegNumber(data.subtotalJual, 100000000000)
+        && isValidString(data.notaKode, 0, 64)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidServiceOrder(data) {
+      return data.keys().hasAll(['kode', 'tanggal', 'nama', 'wa', 'waLast4', 'tipeHp', 'kerusakan', 'skuId', 'partJasa', 'qty', 'biaya', 'status', 'statusBayar', 'metodeBayar', 'buktiTransfer', 'garansiHari', 'garansiCatatan', 'autoStok', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['kode', 'tanggal', 'nama', 'wa', 'waLast4', 'tipeHp', 'kerusakan', 'skuId', 'partJasa', 'qty', 'biaya', 'status', 'statusBayar', 'metodeBayar', 'buktiTransfer', 'garansiHari', 'garansiCatatan', 'autoStok', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.kode)
+        && isValidString(data.kode, 4, 64)
+        && isValidString(data.tanggal, 8, 32)
+        && isValidString(data.nama, 1, 120)
+        && isValidString(data.wa, 0, 32)
+        && isValidString(data.waLast4, 0, 4)
+        && isValidString(data.tipeHp, 1, 140)
+        && isValidString(data.kerusakan, 1, 300)
+        && isValidString(data.skuId, 0, 128)
+        && isValidString(data.partJasa, 0, 200)
+        && isNonNegNumber(data.qty, 10000)
+        && isNonNegNumber(data.biaya, 1000000000)
+        && data.status in ['Antrean', 'Dikerjakan', 'Menunggu Part', 'Selesai', 'Diambil', 'Batal']
+        && data.statusBayar in ['Belum Lunas', 'DP', 'Lunas']
+        && data.metodeBayar in ['Tunai', 'Transfer']
+        && isValidString(data.buktiTransfer, 0, 180000)
+        && isNonNegNumber(data.garansiHari, 3650)
+        && isValidString(data.garansiCatatan, 0, 400)
+        && data.autoStok is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicNota(data) {
+      return data.keys().hasAll(['kode', 'tanggal', 'namaMasked', 'waLast4', 'tipeHp', 'kerusakan', 'partJasa', 'qty', 'biaya', 'status', 'statusBayar', 'metodeBayar', 'garansiHari', 'garansiCatatan', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['kode', 'tanggal', 'namaMasked', 'waLast4', 'tipeHp', 'kerusakan', 'partJasa', 'qty', 'biaya', 'status', 'statusBayar', 'metodeBayar', 'garansiHari', 'garansiCatatan', 'updatedBy', 'updatedAt'])
+        && isValidId(data.kode)
+        && isValidString(data.kode, 4, 64)
+        && isValidString(data.tanggal, 8, 32)
+        && isValidString(data.namaMasked, 1, 120)
+        && isValidString(data.waLast4, 0, 4)
+        && isValidString(data.tipeHp, 1, 140)
+        && isValidString(data.kerusakan, 1, 300)
+        && isValidString(data.partJasa, 0, 200)
+        && isNonNegNumber(data.qty, 10000)
+        && isNonNegNumber(data.biaya, 1000000000)
+        && data.status in ['Antrean', 'Dikerjakan', 'Menunggu Part', 'Selesai', 'Diambil', 'Batal']
+        && data.statusBayar in ['Belum Lunas', 'DP', 'Lunas']
+        && data.metodeBayar in ['Tunai', 'Transfer']
+        && isNonNegNumber(data.garansiHari, 3650)
+        && isValidString(data.garansiCatatan, 0, 400)
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseEntry(data) {
+      return data.keys().hasAll(['tanggal', 'kategori', 'keterangan', 'jumlah', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['tanggal', 'kategori', 'keterangan', 'jumlah', 'createdBy', 'createdAt'])
+        && isValidString(data.tanggal, 8, 32)
+        && isValidString(data.kategori, 1, 80)
+        && isValidString(data.keterangan, 1, 240)
+        && isPosNumber(data.jumlah, 1000000000)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCloudBackup(data) {
+      return data.keys().hasAll(['label', 'createdBy', 'createdByEmail', 'skuCount', 'inCount', 'outCount', 'orderCount', 'expenseCount', 'skus', 'stockIn', 'stockOut', 'serviceOrders', 'expenses', 'createdAt'])
+        && data.keys().hasOnly(['label', 'createdBy', 'createdByEmail', 'skuCount', 'inCount', 'outCount', 'orderCount', 'expenseCount', 'skus', 'stockIn', 'stockOut', 'serviceOrders', 'expenses', 'createdAt'])
+        && isValidString(data.label, 1, 120)
+        && isValidId(data.createdBy)
+        && isValidString(data.createdByEmail, 3, 160)
+        && isNonNegNumber(data.skuCount, 100000)
+        && isNonNegNumber(data.inCount, 100000)
+        && isNonNegNumber(data.outCount, 100000)
+        && isNonNegNumber(data.orderCount, 100000)
+        && isNonNegNumber(data.expenseCount, 100000)
+        && isBoundedMapList(data.skus, 500)
+        && isBoundedMapList(data.stockIn, 500)
+        && isBoundedMapList(data.stockOut, 500)
+        && isBoundedMapList(data.serviceOrders, 500)
+        && isBoundedMapList(data.expenses, 500)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Users & RBAC (PII isolated to self or owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isOwner());
+      allow list: if isOwner();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedOwner() && incoming().role == 'owner') ||
+          (incoming().role == 'pending')
+        );
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt'])) ||
+          (request.auth.uid == userId && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isOwner() && isValidId(userId) && request.auth.uid != userId;
+    }
+
+    // Master Sparepart & SKU
+    match /skus/{skuId} {
+      allow get: if isSignedIn() && isValidId(skuId) && isStaffOrOwner();
+      allow list: if isStaffOrOwner();
+      allow create: if isSignedIn()
+        && isValidId(skuId)
+        && isValidSkuItem(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaffOrOwner();
+      allow update: if isSignedIn()
+        && isValidId(skuId)
+        && isValidSkuItem(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['jenis', 'brand', 'tipe', 'sku', 'modal', 'jual', 'stok', 'minStok', 'updatedAt'])) ||
+          (isStaffOrOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['stok', 'modal', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(skuId) && isOwner();
+    }
+
+    // Barang Masuk Log
+    match /stock_in/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && isStaffOrOwner();
+      allow list: if isStaffOrOwner();
+      allow create: if isSignedIn()
+        && isValidId(entryId)
+        && isValidStockInEntry(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isStaffOrOwner();
+      allow update: if isSignedIn()
+        && isValidId(entryId)
+        && isValidStockInEntry(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['waktu', 'pemasok', 'modal', 'qty', 'subtotal'])
+        && isOwner();
+      allow delete: if isSignedIn() && isValidId(entryId) && isOwner();
+    }
+
+    // Barang Keluar Log
+    match /stock_out/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && isStaffOrOwner();
+      allow list: if isStaffOrOwner();
+      allow create: if isSignedIn()
+        && isValidId(entryId)
+        && isValidStockOutEntry(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isStaffOrOwner();
+      allow update: if isSignedIn()
+        && isValidId(entryId)
+        && isValidStockOutEntry(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['waktu', 'keterangan', 'jual', 'qty', 'subtotalModal', 'subtotalJual'])
+        && isOwner();
+      allow delete: if isSignedIn() && isValidId(entryId) && isOwner();
+    }
+
+    // Private Customer Service Orders (PII restricted to verified staff/owner)
+    match /service_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && isStaffOrOwner();
+      allow list: if isStaffOrOwner();
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidServiceOrder(incoming())
+        && incoming().kode == orderId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaffOrOwner();
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidServiceOrder(incoming())
+        && incoming().kode == existing().kode
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'nama', 'wa', 'waLast4', 'tipeHp', 'kerusakan', 'skuId', 'partJasa', 'qty', 'biaya', 'status', 'statusBayar', 'metodeBayar', 'buktiTransfer', 'garansiHari', 'garansiCatatan', 'updatedAt'])) ||
+          (isStaffOrOwner() && !(existing().status in ['Diambil', 'Batal']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusBayar', 'metodeBayar', 'buktiTransfer', 'garansiHari', 'garansiCatatan', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(orderId) && isOwner();
+    }
+
+    // Public Sanitized Nota Mirror (Direct get by exact kode ONLY; list forbidden)
+    match /public_notas/{notaKode} {
+      allow get: if isValidId(notaKode);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(notaKode)
+        && isValidPublicNota(incoming())
+        && incoming().kode == notaKode
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isStaffOrOwner();
+      allow update: if isSignedIn()
+        && isValidId(notaKode)
+        && isValidPublicNota(incoming())
+        && incoming().kode == existing().kode
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'namaMasked', 'waLast4', 'tipeHp', 'kerusakan', 'partJasa', 'qty', 'biaya', 'status', 'statusBayar', 'metodeBayar', 'garansiHari', 'garansiCatatan', 'updatedBy', 'updatedAt'])
+        && isStaffOrOwner();
+      allow delete: if isSignedIn() && isValidId(notaKode) && isOwner();
+    }
+
+    // Operational Expenses (Owner Only)
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidExpenseEntry(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isOwner();
+      allow update: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidExpenseEntry(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'kategori', 'keterangan', 'jumlah'])
+        && isOwner();
+      allow delete: if isSignedIn() && isValidId(expenseId) && isOwner();
+    }
+
+    // Cloud Backup Snapshots (Owner Only)
+    match /backups/{backupId} {
+      allow get: if isSignedIn() && isValidId(backupId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isSignedIn()
+        && isValidId(backupId)
+        && isValidCloudBackup(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isOwner();
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(backupId) && isOwner();
+    }
+  }
+}

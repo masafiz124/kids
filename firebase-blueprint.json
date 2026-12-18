@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil akun admin, teknisi/staff, atau owner iKIDS SERVICE.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "staff", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "SkuItem": {
+      "title": "SkuItem",
+      "description": "Master data sparepart & SKU toko servis HP.",
+      "type": "object",
+      "properties": {
+        "jenis": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tipe": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-\\.\\/ ]+$" },
+        "modal": { "type": "number" },
+        "jual": { "type": "number" },
+        "stok": { "type": "number" },
+        "minStok": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jenis", "brand", "tipe", "sku", "modal", "jual", "stok", "minStok", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StockInEntry": {
+      "title": "StockInEntry",
+      "description": "Riwayat barang masuk / restock sparepart.",
+      "type": "object",
+      "properties": {
+        "waktu": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "pemasok": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "skuId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "jenis": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modal": { "type": "number" },
+        "qty": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["waktu", "pemasok", "skuId", "sku", "namaBarang", "jenis", "brand", "modal", "qty", "subtotal", "createdBy", "createdAt"]
+    },
+    "StockOutEntry": {
+      "title": "StockOutEntry",
+      "description": "Riwayat barang keluar / penjualan sparepart.",
+      "type": "object",
+      "properties": {
+        "waktu": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "keterangan": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "skuId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "jenis": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modal": { "type": "number" },
+        "jual": { "type": "number" },
+        "qty": { "type": "number" },
+        "subtotalModal": { "type": "number" },
+        "subtotalJual": { "type": "number" },
+        "notaKode": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["waktu", "keterangan", "skuId", "sku", "namaBarang", "jenis", "brand", "modal", "jual", "qty", "subtotalModal", "subtotalJual", "notaKode", "createdBy", "createdAt"]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Data privat nota servis pelanggan beserta nomor WhatsApp dan bukti transfer.",
+      "type": "object",
+      "properties": {
+        "kode": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggal": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "wa": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "waLast4": { "type": "string", "minLength": 0, "maxLength": 4 },
+        "tipeHp": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "kerusakan": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "skuId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "partJasa": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "qty": { "type": "number" },
+        "biaya": { "type": "number" },
+        "status": { "type": "string", "enum": ["Antrean", "Dikerjakan", "Menunggu Part", "Selesai", "Diambil", "Batal"] },
+        "statusBayar": { "type": "string", "enum": ["Belum Lunas", "DP", "Lunas"] },
+        "metodeBayar": { "type": "string", "enum": ["Tunai", "Transfer"] },
+        "buktiTransfer": { "type": "string", "minLength": 0, "maxLength": 180000 },
+        "garansiHari": { "type": "number" },
+        "garansiCatatan": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "autoStok": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kode", "tanggal", "nama", "wa", "waLast4", "tipeHp", "kerusakan", "skuId", "partJasa", "qty", "biaya", "status", "statusBayar", "metodeBayar", "buktiTransfer", "garansiHari", "garansiCatatan", "autoStok", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PublicNota": {
+      "title": "PublicNota",
+      "description": "Salinan nota digital ter-sanitasi tanpa nomor HP lengkap untuk pantau servis & cek garansi publik.",
+      "type": "object",
+      "properties": {
+        "kode": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggal": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "namaMasked": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "waLast4": { "type": "string", "minLength": 0, "maxLength": 4 },
+        "tipeHp": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "kerusakan": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "partJasa": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "qty": { "type": "number" },
+        "biaya": { "type": "number" },
+        "status": { "type": "string", "enum": ["Antrean", "Dikerjakan", "Menunggu Part", "Selesai", "Diambil", "Batal"] },
+        "statusBayar": { "type": "string", "enum": ["Belum Lunas", "DP", "Lunas"] },
+        "metodeBayar": { "type": "string", "enum": ["Tunai", "Transfer"] },
+        "garansiHari": { "type": "number" },
+        "garansiCatatan": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kode", "tanggal", "namaMasked", "waLast4", "tipeHp", "kerusakan", "partJasa", "qty", "biaya", "status", "statusBayar", "metodeBayar", "garansiHari", "garansiCatatan", "updatedBy", "updatedAt"]
+    },
+    "ExpenseEntry": {
+      "title": "ExpenseEntry",
+      "description": "Catatan pengeluaran operasional toko (khusus Owner).",
+      "type": "object",
+      "properties": {
+        "tanggal": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "kategori": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "keterangan": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "jumlah": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tanggal", "kategori", "keterangan", "jumlah", "createdBy", "createdAt"]
+    },
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Snapshot cadangan data cloud native Map/List (khusus Owner).",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "skuCount": { "type": "number" },
+        "inCount": { "type": "number" },
+        "outCount": { "type": "number" },
+        "orderCount": { "type": "number" },
+        "expenseCount": { "type": "number" },
+        "skus": { "type": "array" },
+        "stockIn": { "type": "array" },
+        "stockOut": { "type": "array" },
+        "serviceOrders": { "type": "array" },
+        "expenses": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "createdBy", "createdByEmail", "skuCount", "inCount", "outCount", "orderCount", "expenseCount", "skus", "stockIn", "stockOut", "serviceOrders", "expenses", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna & peran RBAC (owner, staff, pending)."
+    },
+    "/skus/{skuId}": {
+      "schema": { "$ref": "#/entities/SkuItem" },
+      "description": "Katalog master sparepart dan SKU."
+    },
+    "/stock_in/{entryId}": {
+      "schema": { "$ref": "#/entities/StockInEntry" },
+      "description": "Log transaksi barang masuk."
+    },
+    "/stock_out/{entryId}": {
+      "schema": { "$ref": "#/entities/StockOutEntry" },
+      "description": "Log transaksi barang keluar."
+    },
+    "/service_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Data privat nota servis pelanggan termasuk WA."
+    },
+    "/public_notas/{notaKode}": {
+      "schema": { "$ref": "#/entities/PublicNota" },
+      "description": "Salinan publik ter-sanitasi untuk pantau nota & cek garansi (get only, no list)."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseEntry" },
+      "description": "Pengeluaran operasional toko (owner only)."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackup" },
+      "description": "Snapshot cadangan cloud (owner only)."
+    }
+  }
+}
